@@ -23,6 +23,8 @@ public:
 		cpu.cpu_init_mem_sckt.bind(memory.memory_target_cpu_sckt);
 	   	cpu.cpu_init_dma_sckt.bind(dmaController.dma_cpu_target_sckt);
 		dmaController.dma_mem_init_sckt.bind(memory.memory_target_dma_sckt);
+
+		
 	}
 };
 

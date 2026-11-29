@@ -78,7 +78,7 @@ void DMAController::dma_reg_write(uint32_t adr,tlm::tlm_generic_payload& trans)
         //Total bytes to transfer
         std::memcpy(&value,ptr,sizeof(value));
         TRANSFER_SIZE_REG =value;
-        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: TRANSFER_SIZE_REG  = "<< value << "\n";
+        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: TRANSFER_SIZE_REG  = "<<std::dec << value << "\n";
         break;
 
         case 0x0C:
@@ -96,7 +96,7 @@ void DMAController::dma_reg_write(uint32_t adr,tlm::tlm_generic_payload& trans)
         if (value & RESET) 
         {
           std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: RESET requested"<<"\n";
-          STATUS_REG = 0;
+          STATUS_REG = IDLE;
           INT_STATUS_REG =0;
           CONTROL_REG =0;
 
@@ -105,7 +105,6 @@ void DMAController::dma_reg_write(uint32_t adr,tlm::tlm_generic_payload& trans)
         {
           if (value & START)
           {
-            STATUS_REG = 1;
             start_dma_event.notify(SC_ZERO_TIME);
           }  
 
@@ -195,7 +194,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     uint32_t value = STATUS_REG;
     std::memcpy(ptr,&value,sizeof(value));
     trans.set_response_status(tlm::TLM_OK_RESPONSE);
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : STATUS = "<<value<<"\n";
     break;
     }
 
@@ -220,63 +218,92 @@ void DMAController::dma_read_write_transaction()
   {
     wait(start_dma_event);
 
-    if (TRANSFER_SIZE_REG != 4)
+    int Num_of_transfer = TRANSFER_SIZE_REG/4;
+    uint32_t SRC_ADDR = SRC_ADDR_REG;
+    uint32_t DST_ADDR = DST_ADDR_REG;
+    bool transfer_success = true; 
+
+    if (TRANSFER_SIZE_REG == 0 || TRANSFER_SIZE_REG % 4 != 0)
     {
-      STATUS_REG = 3;
+      STATUS_REG = ERROR;
       std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : STATUS = ERROR" <<"\n";
-      return;
+      continue;
      }
 
     std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: Starting DMA Transaction"<<"\n";
 
-    STATUS_REG = 1;
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: STATUS = BUSY"<<"\n";
+    STATUS_REG = BUSY;
 
-    unsigned char data[TRANSFER_SIZE_REG]{};
+    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : STATUS = BUSY" <<"\n"<<"\n";
+    
+
+    unsigned char data[4]{};
 
     tlm::tlm_generic_payload trans;
-    sc_time delay = SC_ZERO_TIME;
-
+    sc_time delay ;
+     
+    
     //read
-    trans.set_command(tlm::TLM_READ_COMMAND);
-    trans.set_address(SRC_ADDR_REG);
-    trans.set_data_ptr(data);
-    trans.set_data_length(sizeof(data));
-    trans.set_response_status( tlm::TLM_INCOMPLETE_RESPONSE );
-
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: Reading from memory address  0x"<<std::hex<< SRC_ADDR_REG<<"\n";
-    dma_mem_init_sckt->b_transport(trans,delay);
-
-    if (trans.is_response_error())
+    for(int i=0; i<Num_of_transfer; i++)
     {
-      std::string error_msg = "Transaction failed with status: " + std::string(trans.get_response_string());
-      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << error_msg.c_str()<<"\n";
-      STATUS_REG = 3;
-      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "STATUS = ERROR"<<"\n";
-      return;
-    }
+      delay = SC_ZERO_TIME;
+      trans.set_command(tlm::TLM_READ_COMMAND);
+      trans.set_address(SRC_ADDR);
+      trans.set_data_ptr(data);
+      trans.set_data_length(sizeof(data));
+      trans.set_response_status( tlm::TLM_INCOMPLETE_RESPONSE );
+
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: Reading from memory address  0x"<<std::hex<< SRC_ADDR<<"\n";
+      dma_mem_init_sckt->b_transport(trans,delay);
+      wait(delay);
+
+      if (trans.is_response_error())
+      {
+        std::string error_msg = "Transaction failed with status: " + std::string(trans.get_response_string());
+        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << error_msg.c_str()<<"\n";
+        STATUS_REG = ERROR;
+        transfer_success = false;
+        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "STATUS = ERROR"<<"\n";
+        break;
+      }
+
 
     //write
-    trans.set_command(tlm::TLM_WRITE_COMMAND);
-    trans.set_address(DST_ADDR_REG);
-    trans.set_data_ptr(data);
-    trans.set_data_length(sizeof(data));
-    trans.set_response_status( tlm::TLM_INCOMPLETE_RESPONSE );
+      delay = SC_ZERO_TIME;
+      trans.set_command(tlm::TLM_WRITE_COMMAND);
+      trans.set_address(DST_ADDR);
+      trans.set_data_ptr(data);
+      trans.set_data_length(sizeof(data));
+      trans.set_response_status( tlm::TLM_INCOMPLETE_RESPONSE );
 
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA:Writing to memory address 0x"<<std::hex<<DST_ADDR_REG<<"\n";
-    dma_mem_init_sckt->b_transport(trans,delay);
-    wait(delay);
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA:Writing to memory address 0x"<<std::hex<<DST_ADDR<<"\n";
+      dma_mem_init_sckt->b_transport(trans,delay);
+      wait(delay);
 
-    if (trans.is_response_error())
-    {
-      std::string error_msg = "Transaction failed with status: " + std::string(trans.get_response_string());
-      STATUS_REG = 3;
-      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << error_msg.c_str()<<"\n";
-      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "STATUS = ERROR"<<"\n";
-      return;
+      if (trans.is_response_error())
+      {
+        std::string error_msg = "Transaction failed with status: " + std::string(trans.get_response_string());
+        STATUS_REG = ERROR;
+        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << error_msg.c_str()<<"\n";
+        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "STATUS = ERROR"<<"\n";
+        break;
+      }
+
+      SRC_ADDR += 4;
+      DST_ADDR += 4;
+      transfer_success = true;
     }
     
-    STATUS_REG = 2;
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "STATUS = COMPLETE"<<"\n";
+    if(transfer_success)
+    {  
+      STATUS_REG = COMPLETE;
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "STATUS = COMPLETE"<<"\n"<<"\n";
+    }
+    else
+    {
+      STATUS_REG = ERROR;
+    }
+    
+    
   }
 }

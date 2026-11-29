@@ -47,7 +47,7 @@ void Memory::b_transport(tlm::tlm_generic_payload& trans, sc_time& delay)
 	{
 		std::memcpy(ptr, &mem[adr], len);	
 		delay += sc_time(MEMORY_RD_WT_DELAY, SC_NS);
-       	std::cout<<sc_time_stamp() <<":" <<sc_delta_count() << " Memory: Read  successful" <<"\n"<<"\n";
+       	std::cout<<sc_time_stamp() <<":" <<sc_delta_count() << " Memory: Read  successful" <<"\n";
 	}
 	else
 	{

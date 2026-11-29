@@ -34,7 +34,7 @@ public:
 
   //CPU to DMA
   void write_dma_reg(uint32_t address,unsigned int data,tlm::tlm_command cmd);
-  void read_dma_reg(uint32_t address, unsigned int value,tlm::tlm_command cmd);
+  int read_dma_reg(uint32_t address, tlm::tlm_command cmd);
 };
 
 #endif

@@ -11,11 +11,21 @@ using namespace sc_dt;
 
 #define DMA_REG_TRANS_DELAY 10
 
+//status
+enum DMA_STATUS
+{
+  IDLE = 0,
+  BUSY,
+  COMPLETE,
+  ERROR
+};
+
 class DMAController : public sc_module
 {   
 public:
   tlm_utils::simple_target_socket<DMAController> dma_cpu_target_sckt;
   tlm_utils::simple_initiator_socket<DMAController> dma_mem_init_sckt;
+
 
 private:
   //memory mapped registers
@@ -31,6 +41,8 @@ private:
   unsigned int START            = (1u << 0);
   unsigned int RESET            = (1u << 1);
   unsigned int INTERRUPT_ENABLE = (1u << 2);
+
+
   
   //event
   sc_event start_dma_event;
