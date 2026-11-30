@@ -85,7 +85,7 @@ void DMAController::dma_reg_write(uint32_t adr,tlm::tlm_generic_payload& trans)
         //Bytes per burst
         std::memcpy(&value,ptr,sizeof(value));
         BURST_SIZE_REG = value;
-        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: BURST_SIZE_REG  = "<< value << "\n";
+        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: BURST_SIZE_REG  = "<<std::dec << value << "\n";
         break;
 
         case 0x10:
@@ -217,45 +217,51 @@ void DMAController::dma_read_write_transaction()
   while(true)
   {
     wait(start_dma_event);
-
-    int Num_of_transfer = TRANSFER_SIZE_REG/4;
-    uint32_t SRC_ADDR = SRC_ADDR_REG;
-    uint32_t DST_ADDR = DST_ADDR_REG;
+    
+    uint32_t src_addr     = SRC_ADDR_REG;
+    uint32_t dst_addr     = DST_ADDR_REG;
     bool transfer_success = true; 
 
-    if (TRANSFER_SIZE_REG == 0 || TRANSFER_SIZE_REG % 4 != 0)
+    if (BURST_SIZE_REG == 0 || BURST_SIZE_REG % 4 != 0  || BURST_SIZE_REG >16)
     {
       STATUS_REG = ERROR;
-      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : STATUS = ERROR" <<"\n";
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : BURST_SIZE_REG ERROR" <<"\n";
       continue;
-     }
+    }
+
+    if (TRANSFER_SIZE_REG == 0 || TRANSFER_SIZE_REG % BURST_SIZE_REG != 0)
+    {
+      STATUS_REG = ERROR;
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : TRANSFER_SIZE_REG ERROR" <<"\n";
+      continue;
+    }
+
+    int num_of_transfer   = TRANSFER_SIZE_REG/BURST_SIZE_REG;
 
     std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: Starting DMA Transaction"<<"\n";
 
     STATUS_REG = BUSY;
 
     std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : STATUS = BUSY" <<"\n"<<"\n";
-    
 
-    unsigned char data[4]{};
+    unsigned char data[BURST_SIZE_REG];
 
     tlm::tlm_generic_payload trans;
     sc_time delay ;
-     
     
     //read
-    for(int i=0; i<Num_of_transfer; i++)
+    for(int i=0; i<num_of_transfer; i++)
     {
       delay = SC_ZERO_TIME;
       trans.set_command(tlm::TLM_READ_COMMAND);
-      trans.set_address(SRC_ADDR);
+      trans.set_address(src_addr);
       trans.set_data_ptr(data);
-      trans.set_data_length(sizeof(data));
+      trans.set_data_length(BURST_SIZE_REG);
       trans.set_response_status( tlm::TLM_INCOMPLETE_RESPONSE );
-
-      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: Reading from memory address  0x"<<std::hex<< SRC_ADDR<<"\n";
+     
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<"DMA: Burst "<<  i+1 <<"\n";
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: Reading "<< BURST_SIZE_REG <<"bytes from 0x"<<std::hex<< src_addr<<"\n";
       dma_mem_init_sckt->b_transport(trans,delay);
-      wait(delay);
 
       if (trans.is_response_error())
       {
@@ -268,17 +274,16 @@ void DMAController::dma_read_write_transaction()
       }
 
 
-    //write
+      //write
       delay = SC_ZERO_TIME;
       trans.set_command(tlm::TLM_WRITE_COMMAND);
-      trans.set_address(DST_ADDR);
+      trans.set_address(dst_addr);
       trans.set_data_ptr(data);
-      trans.set_data_length(sizeof(data));
+      trans.set_data_length(BURST_SIZE_REG);
       trans.set_response_status( tlm::TLM_INCOMPLETE_RESPONSE );
 
-      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA:Writing to memory address 0x"<<std::hex<<DST_ADDR<<"\n";
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: Writing "<< BURST_SIZE_REG <<"bytes to 0x"<<std::hex<< dst_addr<<"\n";     
       dma_mem_init_sckt->b_transport(trans,delay);
-      wait(delay);
 
       if (trans.is_response_error())
       {
@@ -289,8 +294,8 @@ void DMAController::dma_read_write_transaction()
         break;
       }
 
-      SRC_ADDR += 4;
-      DST_ADDR += 4;
+      src_addr += BURST_SIZE_REG ;
+      dst_addr += BURST_SIZE_REG ;
       transfer_success = true;
     }
     
@@ -298,12 +303,11 @@ void DMAController::dma_read_write_transaction()
     {  
       STATUS_REG = COMPLETE;
       std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "STATUS = COMPLETE"<<"\n"<<"\n";
+      wait(delay);
     }
     else
     {
       STATUS_REG = ERROR;
     }
-    
-    
   }
 }

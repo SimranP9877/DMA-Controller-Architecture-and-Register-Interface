@@ -11,7 +11,7 @@ using namespace sc_dt;
 #define SRC_ADDR_REG_OFFSET    0x00
 #define DST_ADDR_REG_OFFSET    0x04
 #define TRANSFER_SZ_REG_OFFSET 0x08
-#define BUS_SZ_REG_OFFSET      0x0C
+#define BURST_SZ_REG_OFFSET     0x0C
 #define CONTROL_REG_OFFSET     0x10
 #define STATUS_REG_OFFSET      0x14
 #define INT_STATUS_REG_OFFSET  0x18
