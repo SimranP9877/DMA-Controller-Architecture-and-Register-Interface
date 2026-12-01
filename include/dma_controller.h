@@ -26,6 +26,8 @@ public:
   tlm_utils::simple_target_socket<DMAController> dma_cpu_target_sckt;
   tlm_utils::simple_initiator_socket<DMAController> dma_mem_init_sckt;
 
+  //DMA interrupt output port.
+  sc_out<bool> irq;
 
 private:
   //memory mapped registers
@@ -41,8 +43,10 @@ private:
   unsigned int START            = (1u << 0);
   unsigned int RESET            = (1u << 1);
   unsigned int INTERRUPT_ENABLE = (1u << 2);
-
-
+  
+  //interrupt status bit
+  unsigned int COMPLETE_INT     = (1u << 0);
+  unsigned int ERROR_INT        = (1u << 1);
   
   //event
   sc_event start_dma_event;

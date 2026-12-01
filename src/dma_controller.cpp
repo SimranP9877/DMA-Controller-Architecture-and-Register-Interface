@@ -60,79 +60,76 @@ void DMAController::dma_reg_write(uint32_t adr,tlm::tlm_generic_payload& trans)
 
     switch(adr)
     {
-        case 0x00: 
-        //Source address
-        std::memcpy(&value,ptr,sizeof(value));
-        SRC_ADDR_REG = value;
-        std::cout <<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: SRC_ADDR_REG = 0x"<< std::hex << value << "\n";
-        break;
-    
-        case 0x04:
-        //Destination address
-        std::memcpy(&value,ptr,sizeof(value));
-        DST_ADDR_REG = value;
-        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: DST_ADDR_REG  = 0x"<< std::hex << value << "\n";
-        break;
+      case 0x00: 
+      //Source address
+      std::memcpy(&value,ptr,sizeof(value));
+      SRC_ADDR_REG = value;
+      std::cout <<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: SRC_ADDR_REG = 0x"<< std::hex << value << "\n";
+      break;
+  
+      case 0x04:
+      //Destination address
+      std::memcpy(&value,ptr,sizeof(value));
+      DST_ADDR_REG = value;
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: DST_ADDR_REG  = 0x"<< std::hex << value << "\n";
+      break;
 
-        case 0x08:
-        //Total bytes to transfer
-        std::memcpy(&value,ptr,sizeof(value));
-        TRANSFER_SIZE_REG =value;
-        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: TRANSFER_SIZE_REG  = "<<std::dec << value << "\n";
-        break;
+      case 0x08:
+      //Total bytes to transfer
+      std::memcpy(&value,ptr,sizeof(value));
+      TRANSFER_SIZE_REG =value;
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: TRANSFER_SIZE_REG  = "<<std::dec << value << "\n";
+      break;
 
-        case 0x0C:
-        //Bytes per burst
-        std::memcpy(&value,ptr,sizeof(value));
-        BURST_SIZE_REG = value;
-        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: BURST_SIZE_REG  = "<<std::dec << value << "\n";
-        break;
+      case 0x0C:
+      //Bytes per burst
+      std::memcpy(&value,ptr,sizeof(value));
+      BURST_SIZE_REG = value;
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: BURST_SIZE_REG  = "<<std::dec << value << "\n";
+      break;
 
-        case 0x10:
-        //DMA control
-        std::memcpy(&value,ptr,sizeof(value));
-        CONTROL_REG = value;
-        //REset has a priority if both RESET and START come together
-        if (value & RESET) 
+      case 0x10:
+      //DMA control
+      std::memcpy(&value,ptr,sizeof(value));
+      CONTROL_REG = value;
+      //Reset has a priority if both RESET and START come together
+      if (value & RESET) 
+      {
+        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: RESET requested"<<"\n";
+        STATUS_REG     = IDLE;
+        INT_STATUS_REG = 0;
+        CONTROL_REG    = 0;
+      } else {
+        if (value & INTERRUPT_ENABLE)
         {
-          std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: RESET requested"<<"\n";
-          STATUS_REG = IDLE;
-          INT_STATUS_REG =0;
-          CONTROL_REG =0;
-
+          std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: interrupt is  enabled"<<"\n";
         }
-        else 
+
+        if (value & START)
         {
-          if (value & START)
-          {
-            start_dma_event.notify(SC_ZERO_TIME);
-          }  
+          start_dma_event.notify(SC_ZERO_TIME);
+        }  
+      }
+      break;
 
-          if (value & INTERRUPT_ENABLE)
-          {
-            std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: INTERRUPT_ENABLE enabled"<<"\n";
-          }
-        }
-        break;
+      case 0x18:
+      //DMA Interrupt status
+      std::memcpy(&value,ptr,sizeof(value));
+      INT_STATUS_REG = value;
+      irq->write(0);
+      std::cout<<"DMA : IRQ = 0"<<"\n"<<"\n";
+      break;
 
-        case 0x18:
-        //Bytes per burst
-        std::memcpy(&value,ptr,sizeof(value));
-        INT_STATUS_REG = value;
-        std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: INT_STATUS_REG updated = 0x"<< std::hex << value << "\n";
-        break;
+      case 0x14:
+      //DMA status
+      std::cout<<"DMA : Invalid status" <<"\n";
+      trans.set_response_status(tlm::TLM_COMMAND_ERROR_RESPONSE);
+      return;
 
-        case 0x14:
-        //DMA status
-        std::cout<<"DMA : Invalid status" <<"\n";
-        trans.set_response_status(tlm::TLM_COMMAND_ERROR_RESPONSE);
-        return;
-
-
-        default:
-        std::cout<<"DMA: Invalid register address"<<"\n";
-        trans.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
-        return;
+      default:
+      std::cout<<"DMA: Invalid register address"<<"\n";
+      trans.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
+      return;
     }
 
   trans.set_response_status(tlm::TLM_OK_RESPONSE);
@@ -149,7 +146,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     uint32_t value = SRC_ADDR_REG;
     std::memcpy(ptr,&value,sizeof(value));
     trans.set_response_status(tlm::TLM_OK_RESPONSE);
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: reading done"<<"\n";
     break;
     }
 
@@ -158,7 +154,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     uint32_t value = DST_ADDR_REG;
     std::memcpy(ptr,&value,sizeof(value));
     trans.set_response_status(tlm::TLM_OK_RESPONSE);
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: = reading done"<<"\n";
     break;
     }
 
@@ -167,7 +162,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     uint32_t value = TRANSFER_SIZE_REG;
     std::memcpy(ptr,&value,sizeof(value));
     trans.set_response_status(tlm::TLM_OK_RESPONSE);
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: = reading done"<<"\n";
     break;
     }
 
@@ -176,7 +170,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     uint32_t value = BURST_SIZE_REG;
     std::memcpy(ptr,&value,sizeof(value));
     trans.set_response_status(tlm::TLM_OK_RESPONSE);
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: = reading done"<<"\n";
     break;
     }
 
@@ -185,7 +178,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     uint32_t value = CONTROL_REG;
     std::memcpy(ptr,&value,sizeof(value));
     trans.set_response_status(tlm::TLM_OK_RESPONSE);
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: = reading done"<<"\n";
     break;
     }
 
@@ -225,27 +217,45 @@ void DMAController::dma_read_write_transaction()
     if (BURST_SIZE_REG == 0 || BURST_SIZE_REG % 4 != 0  || BURST_SIZE_REG >16)
     {
       STATUS_REG = ERROR;
+      INT_STATUS_REG |= ERROR_INT;
+
       std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : BURST_SIZE_REG ERROR" <<"\n";
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : STATUS= Error "<<"\n"<<"\n";
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : INT_STATUS_REG = "<<INT_STATUS_REG<<"\n";
+      
+      if(CONTROL_REG & INTERRUPT_ENABLE)
+      {
+        irq->write(1);
+        std::cout<<"DMA : IRQ = 1"<<"\n";
+      }
       continue;
     }
 
     if (TRANSFER_SIZE_REG == 0 || TRANSFER_SIZE_REG % BURST_SIZE_REG != 0)
     {
       STATUS_REG = ERROR;
+      INT_STATUS_REG |= ERROR_INT;;
+      
       std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : TRANSFER_SIZE_REG ERROR" <<"\n";
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : STATUS= Error "<<"\n"<<"\n";
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : INT_STATUS_REG = "<<INT_STATUS_REG<<"\n";
+      
+      if(CONTROL_REG & INTERRUPT_ENABLE)
+      {
+        irq->write(1);
+        std::cout<<"DMA : IRQ = 1"<<"\n";
+      }
       continue;
     }
 
     int num_of_transfer   = TRANSFER_SIZE_REG/BURST_SIZE_REG;
+    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: Start requested"<<"\n";
 
-    std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA: Starting DMA Transaction"<<"\n";
-
+    
     STATUS_REG = BUSY;
-
     std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA : STATUS = BUSY" <<"\n"<<"\n";
 
     unsigned char data[BURST_SIZE_REG];
-
     tlm::tlm_generic_payload trans;
     sc_time delay ;
     
@@ -298,16 +308,33 @@ void DMAController::dma_read_write_transaction()
       dst_addr += BURST_SIZE_REG ;
       transfer_success = true;
     }
-    
+   
+    wait(delay);
+
     if(transfer_success)
     {  
-      STATUS_REG = COMPLETE;
-      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "STATUS = COMPLETE"<<"\n"<<"\n";
-      wait(delay);
-    }
-    else
-    {
+      STATUS_REG      = COMPLETE;
+      INT_STATUS_REG |= COMPLETE_INT;
+
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "STATUS = COMPLETE"<<"\n";
+      std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<" DMA :" << "INT_STATUS_REG = "<<INT_STATUS_REG<<"\n";
+      
+      if(CONTROL_REG & INTERRUPT_ENABLE)
+      {
+        irq->write(1);
+        std::cout<<"DMA : IRQ = 1"<<"\n";
+      } else {
+        std::cout<<"INTERRUPT ENABLE = 0"<<"\n";
+        std::cout<<"DMA : IRQ = 0"<<"\n";
+      }
+    } else {
       STATUS_REG = ERROR;
+      INT_STATUS_REG |= ERROR_INT;
+      if(CONTROL_REG & INTERRUPT_ENABLE)
+      {
+        irq->write(1);
+        std::cout<<"DMA : IRQ = "<<irq<<"\n";
+      }
     }
   }
 }
