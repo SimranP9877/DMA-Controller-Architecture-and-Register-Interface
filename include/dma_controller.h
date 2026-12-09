@@ -26,7 +26,7 @@ public:
   tlm_utils::simple_target_socket<DMAController> dma_cpu_target_sckt;
   tlm_utils::simple_initiator_socket<DMAController> dma_mem_init_sckt;
 
-  //DMA interrupt output port.
+  //DMA interrupt specialized output port.
   sc_out<bool> irq;
 
 private:

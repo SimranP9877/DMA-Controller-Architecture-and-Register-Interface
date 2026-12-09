@@ -25,6 +25,9 @@ public:
   //CPU interrupt input port
   sc_in<bool> irq;
 
+  //event
+  sc_event dma_done_event;
+
 public:
   SC_HAS_PROCESS(CPU);
   CPU(sc_module_name name);
@@ -41,6 +44,12 @@ public:
 
   //interupt 
   void cpu_interrupt_handler();
+  void poll_status();
+
+  //testcases:
+  void test_dma_transaction_with_interrupt_enabled();
+  void reset_and_trigger_dma_trans();
+  void test_dma_busy();
 };
 
 #endif
