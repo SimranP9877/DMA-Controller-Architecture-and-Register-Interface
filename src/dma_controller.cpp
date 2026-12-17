@@ -177,7 +177,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     {//Source address
     uint32_t value = SRC_ADDR_REG;
     std::memcpy(ptr,&value,sizeof(value));
-    trans.set_response_status(tlm::TLM_OK_RESPONSE);
     break;
     }
 
@@ -185,7 +184,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     {//Destination address
     uint32_t value = DST_ADDR_REG;
     std::memcpy(ptr,&value,sizeof(value));
-    trans.set_response_status(tlm::TLM_OK_RESPONSE);
     break;
     }
 
@@ -193,7 +191,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     {//Total bytes to transfer
     uint32_t value = TRANSFER_SIZE_REG;
     std::memcpy(ptr,&value,sizeof(value));
-    trans.set_response_status(tlm::TLM_OK_RESPONSE);
     break;
     }
 
@@ -201,7 +198,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     {//Bytes per burst
     uint32_t value = BURST_SIZE_REG;
     std::memcpy(ptr,&value,sizeof(value));
-    trans.set_response_status(tlm::TLM_OK_RESPONSE);
     break;
     }
 
@@ -209,7 +205,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     {//DMA control
     uint32_t value = CONTROL_REG;
     std::memcpy(ptr,&value,sizeof(value));
-    trans.set_response_status(tlm::TLM_OK_RESPONSE);
     break;
     }
 
@@ -217,7 +212,6 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     {// DMA status
     uint32_t value = STATUS_REG;
     std::memcpy(ptr,&value,sizeof(value));
-    trans.set_response_status(tlm::TLM_OK_RESPONSE);
     break;
     }
 
@@ -225,13 +219,12 @@ void DMAController::dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans)
     {// interrupt status
     uint32_t value = INT_STATUS_REG;
     std::memcpy(ptr,&value,sizeof(value));
-    trans.set_response_status(tlm::TLM_OK_RESPONSE);
     break;
     }
 
     default:
     trans.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
-    break;
+    return;
   }
 }
 

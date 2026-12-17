@@ -11,14 +11,19 @@ using namespace sc_dt;
 
 #define DMA_REG_TRANS_DELAY 10
 
+//channel 
+
+
 //status
-enum DMA_STATUS
+enum DMA_STATUS : uint32_t
 {
   IDLE = 0,
   BUSY,
   COMPLETE,
   ERROR
 };
+
+
 
 class DMAController : public sc_module
 {   
@@ -36,7 +41,7 @@ private:
   uint32_t TRANSFER_SIZE_REG{};
   uint32_t BURST_SIZE_REG{};
   uint32_t CONTROL_REG{};
-  uint32_t STATUS_REG{};
+  DMA_STATUS STATUS_REG{};
   uint32_t INT_STATUS_REG{};
 
   //control
@@ -58,10 +63,11 @@ public:
   //dma target to cpu
   void b_transport(tlm::tlm_generic_payload& trans,sc_time& delay);
   
-  //dma to memory
+  //dma checks which reg and writes to it with data given by cpu 
   void dma_reg_write(uint32_t adr,tlm::tlm_generic_payload& trans);
   void dma_reg_read(uint32_t adr,tlm::tlm_generic_payload& trans);
   
+  //dma to mem
   void dma_read_write_transaction();
 };
 

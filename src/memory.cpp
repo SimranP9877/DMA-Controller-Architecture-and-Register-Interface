@@ -22,8 +22,14 @@ void Memory::b_transport(tlm::tlm_generic_payload& trans, sc_time& delay)
 		trans.set_response_status(tlm::TLM_BURST_ERROR_RESPONSE);
 		return ;
 	}
+    
+	if (ptr == nullptr)
+    {
+		trans.set_response_status(tlm::TLM_GENERIC_ERROR_RESPONSE);
+		return;
+    }
 
-	if(ptr == nullptr || adr >= SIZE || len > SIZE- adr)
+	if( adr >= SIZE || len > SIZE- adr)
 	{
 		trans.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
 		std::cout << "I  addr: " << adr << " size:" << SIZE << " len:" << len << "\n";
@@ -38,6 +44,7 @@ void Memory::b_transport(tlm::tlm_generic_payload& trans, sc_time& delay)
 
 	if(cmd == tlm::TLM_WRITE_COMMAND)
 	{
+		
 		std::memcpy(&mem[adr],ptr,len);
 		delay += sc_time(MEMORY_RD_WT_DELAY, SC_NS);
 		uint32_t value = *reinterpret_cast<uint32_t*>(&mem[adr]);

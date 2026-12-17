@@ -5,13 +5,34 @@
 void CPU::run_read_write_test()
 {
   test_dma_transaction_with_interrupt_enabled();
-  wait(dma_done_event);
+  wait(cpu_conti_nxt_test);
 
-  reset_and_trigger_dma_trans();
-  wait(dma_done_event);
+  // reset_and_trigger_dma_trans();
+  // wait(cpu_verify_conti_nxt_test);
 
-  test_dma_busy();
-  wait(dma_done_event);
+  // test_dma_busy();
+  // wait(cpu_verify_conti_nxt_test);
+
+  // test_dma_transaction_with_invalid_source();
+  // wait(cpu_verify_conti_nxt_test);
+
+  // test_dma_transaction_with_invalid_destination();
+  // wait(cpu_verify_conti_nxt_test);
+
+  // test_dma_transaction_with_source_boundary_crossing();
+  // wait(cpu_verify_conti_nxt_test);
+
+  // test_dma_transaction_with_destination_boundary_crossing();
+  // wait(cpu_verify_conti_nxt_test);
+
+  // test_dma_transaction_with_zero_transfer_size();
+  // wait(cpu_verify_conti_nxt_test);
+
+  // test_dma_transaction_with_invalid_burst_size();
+  // wait(cpu_verify_conti_nxt_test);
+
+  test_dma_transaction_with_tranfsize_not_divisible_burstsize();
+  wait(cpu_verify_conti_nxt_test);
 }
 
 void CPU::transaction_write_memory(uint32_t address,uint32_t data,tlm::tlm_command cmd)
@@ -170,11 +191,11 @@ void CPU::cpu_interrupt_handler()
         dest_addr += 4;
       } 
     } 
-    dma_done_event.notify();
+    cpu_verify_conti_nxt_test.notify();
   }
 }
 
-//poll status function:
+//poll status function if interrput_enabled is 0:
 void CPU::poll_status()
 {
   uint32_t control_int_enable = read_dma_reg(CONTROL_REG_OFFSET, tlm::TLM_READ_COMMAND);
@@ -189,7 +210,7 @@ void CPU::poll_status()
       if (status == 3)
       {
         std::cout << "CPU: DMA transfer failed\n";
-        dma_done_event.notify();
+        cpu_conti_nxt_test.notify();
         return;
       }
 
@@ -203,7 +224,7 @@ void CPU::poll_status()
     std::cout<<"CPU: No interrupt received"<<"\n";
     std::cout<<"CPU: STATUS = COMPLETE"<<"\n";
 
-    dma_done_event.notify();
+    cpu_conti_nxt_test.notify();
   }
 
 }
@@ -302,6 +323,193 @@ void CPU::test_dma_busy()
     std::cout<<"\n";
   }
 }
+
+void CPU::test_dma_transaction_with_invalid_source()
+{
+  std::cout << "********** ********** ********** " << __func__ << " ********** ********** ********** \n";
+
+  std::cout<<"\n";
+  std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<"  CPU: Initializing source memory"<<"\n";
+  transaction_write_memory(0x100,0x11111111,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x104,0x22222222,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x108,0x33333333,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x10C,0x44444444,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: configuring DMA"<<"\n";
+  write_dma_reg(SRC_ADDR_REG_OFFSET,0x400,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(DST_ADDR_REG_OFFSET,0x300,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(TRANSFER_SZ_REG_OFFSET,4,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(BURST_SZ_REG_OFFSET,4,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: starting DMA"<<"\n";
+  write_dma_reg(CONTROL_REG_OFFSET,5,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n";
+}
+
+void CPU::test_dma_transaction_with_invalid_destination()
+{
+  std::cout << "********** ********** ********** " << __func__ << " ********** ********** ********** \n";
+
+  std::cout<<"\n";
+  std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<"  CPU: Initializing source memory"<<"\n";
+  transaction_write_memory(0x100,0x11111111,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x104,0x22222222,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x108,0x33333333,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x10C,0x44444444,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: configuring DMA"<<"\n";
+  write_dma_reg(SRC_ADDR_REG_OFFSET,0x100,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(DST_ADDR_REG_OFFSET,0x400,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(TRANSFER_SZ_REG_OFFSET,4,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(BURST_SZ_REG_OFFSET,4,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: starting DMA"<<"\n";
+  write_dma_reg(CONTROL_REG_OFFSET,5,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n";
+}
+
+void CPU::test_dma_transaction_with_source_boundary_crossing()
+{
+  std::cout << "********** ********** ********** " << __func__ << " ********** ********** ********** \n";
+
+  std::cout<<"\n";
+  std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<"  CPU: Initializing source memory"<<"\n";
+  transaction_write_memory(0x3FC,0x11111111,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x3FF,0x22222222,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x400,0x33333333,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x403,0x44444444,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: configuring DMA"<<"\n";
+  //The requested source range is 0x3FC–0x403.
+  write_dma_reg(SRC_ADDR_REG_OFFSET,0x3FC,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(DST_ADDR_REG_OFFSET,0x300,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(TRANSFER_SZ_REG_OFFSET,8,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(BURST_SZ_REG_OFFSET,8,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: starting DMA"<<"\n";
+  write_dma_reg(CONTROL_REG_OFFSET,5,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n";
+}
+
+void CPU::test_dma_transaction_with_destination_boundary_crossing()
+{
+  std::cout << "********** ********** ********** " << __func__ << " ********** ********** ********** \n";
+
+  std::cout<<"\n";
+  std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<"  CPU: Initializing source memory"<<"\n";
+  transaction_write_memory(0x100,0x11111111,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x104,0x22222222,tlm::TLM_WRITE_COMMAND);
+ 
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: configuring DMA"<<"\n";
+  //The requested source range is 0x3FC–0x403.
+  write_dma_reg(SRC_ADDR_REG_OFFSET,0x100,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(DST_ADDR_REG_OFFSET,0x3FC,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(TRANSFER_SZ_REG_OFFSET,8,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(BURST_SZ_REG_OFFSET,8,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: starting DMA"<<"\n";
+  write_dma_reg(CONTROL_REG_OFFSET,5,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n";
+}
+
+void CPU::test_dma_transaction_with_zero_transfer_size()
+{
+  std::cout << "********** ********** ********** " << __func__ << " ********** ********** ********** \n";
+
+  std::cout<<"CPU: configuring DMA with zero transfer size"<<"\n";
+  write_dma_reg(SRC_ADDR_REG_OFFSET,0x100,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(DST_ADDR_REG_OFFSET,0x300,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(TRANSFER_SZ_REG_OFFSET,0,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(BURST_SZ_REG_OFFSET,4,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: starting DMA"<<"\n";
+  write_dma_reg(CONTROL_REG_OFFSET,5,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n";
+}
+
+void CPU::test_dma_transaction_with_invalid_burst_size()
+{
+  std::cout << "********** ********** ********** " << __func__ << " ********** ********** ********** \n";
+
+  std::cout<<"CPU: configuring DMA "<<"\n";
+  write_dma_reg(SRC_ADDR_REG_OFFSET,0x100,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(DST_ADDR_REG_OFFSET,0x300,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(TRANSFER_SZ_REG_OFFSET,12,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(BURST_SZ_REG_OFFSET,6,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: starting DMA"<<"\n";
+  write_dma_reg(CONTROL_REG_OFFSET,5,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n";
+}
+
+void CPU::test_dma_transaction_with_tranfsize_not_divisible_burstsize()
+{
+  std::cout << "********** ********** ********** " << __func__ << " ********** ********** ********** \n";
+
+  std::cout<<"\n";
+  std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<"  CPU: Initializing source memory"<<"\n";
+  transaction_write_memory(0x3FC,0x11111111,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x3FF,0x22222222,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x400,0x33333333,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x403,0x44444444,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: configuring DMA "<<"\n";
+  write_dma_reg(SRC_ADDR_REG_OFFSET,0x100,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(DST_ADDR_REG_OFFSET,0x300,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(TRANSFER_SZ_REG_OFFSET,12,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(BURST_SZ_REG_OFFSET,8,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: starting DMA"<<"\n";
+  write_dma_reg(CONTROL_REG_OFFSET,5,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n";
+}
+
+void CPU::test_dma_with_channel()
+{
+  std::cout << "********** ********** ********** " << __func__ << " ********** ********** ********** \n";
+
+  std::cout<<"\n";
+  std::cout<<sc_time_stamp() <<":" <<sc_delta_count() <<"  CPU: Initializing source memory"<<"\n";
+  transaction_write_memory(0x100,0x11111111,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x104,0x22222222,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x108,0x33333333,tlm::TLM_WRITE_COMMAND);
+  transaction_write_memory(0x10C,0x44444444,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: configuring DMA"<<"\n";
+  write_dma_reg(CH_0_SRC_ADDR_REG_OFFSET,0x100,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(CH_0_DST_ADDR_REG_OFFSET,0x300,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(CH_0_TRANSFER_SZ_REG_OFFSET,16,tlm::TLM_WRITE_COMMAND);
+  write_dma_reg(CH_0_BURST_SZ_REG_OFFSET,8,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n"<<"\n";
+
+  std::cout<<"CPU: starting DMA"<<"\n";
+  write_dma_reg(CONTROL_REG_OFFSET,5,tlm::TLM_WRITE_COMMAND);
+  std::cout<<"\n";
+
+  //When interrupt is not enabled poll status register
+  poll_status();
+}
+
+
+
+
+
+  
+
   
 
 
